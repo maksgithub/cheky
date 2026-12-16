@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Чеки</title>
+  <meta name="theme-color" content="#1f6f5c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Чеки">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" href="icon-192.png">
+  <style>
+    :root {
+      --bg: #f4f1ea; --card: #fff; --ink: #1d2422; --muted: #6b7470;
+      --accent: #1f6f5c; --accent-ink: #fff; --warn: #b4532a; --ok: #2d7a3e; --line: #e3ded3;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #151917; --card: #1f2522; --ink: #eef1ef; --muted: #9aa49f; --line: #2e3532; --accent: #3a9c83; }
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--ink);
+      font: 17px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
+    main { max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    header { display: flex; align-items: center; justify-content: space-between; }
+    h1 { font-size: 28px; margin: 0; }
+    .icon-btn { background: none; border: 0; color: var(--muted); font-size: 15px; padding: 8px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px; }
+    button.big { width: 100%; border: 0; border-radius: 16px; padding: 22px 16px; font-size: 21px; font-weight: 600;
+      background: var(--accent); color: var(--accent-ink); }
+    button.big:active { filter: brightness(.9); }
+    button.ghost { width: 100%; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+      border-radius: 14px; padding: 14px; font-size: 17px; }
+    .row { display: flex; gap: 10px; }
+    .row > * { flex: 1; }
+    input[type=text] { width: 100%; font-size: 17px; padding: 12px 14px; border-radius: 12px;
+      border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+    label.small { display: block; font-size: 14px; color: var(--muted); margin: 0 0 6px; }
+    .thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .thumbs figure { margin: 0; position: relative; aspect-ratio: 3/4; border-radius: 10px; overflow: hidden; background: var(--bg); }
+    .thumbs img { width: 100%; height: 100%; object-fit: cover; }
+    .thumbs .del { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border-radius: 14px; border: 0;
+      background: rgba(0,0,0,.55); color: #fff; font-size: 16px; line-height: 28px; padding: 0; }
+    .stack { display: flex; flex-direction: column; gap: 10px; }
+    ul.list { list-style: none; margin: 0; padding: 0; }
+    ul.list li { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); font-size: 15px; }
+    ul.list li:first-child { border-top: 0; }
+    ul.list .st { width: 22px; text-align: center; }
+    ul.list .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    ul.list a { color: var(--accent); text-decoration: none; }
+    .muted { color: var(--muted); font-size: 14px; }
+    .toast { position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+      background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 14px; font-size: 16px;
+      max-width: 90vw; opacity: 0; transition: opacity .2s; pointer-events: none; }
+    .toast.show { opacity: 1; }
+    .warn { color: var(--warn); }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Чеки</h1>
+    <button class="icon-btn" id="settingsBtn" type="button">Налаштування</button>
+  </header>
+
+  <!-- Налаштування: ключ доступу -->
+  <section class="card stack" id="setup" hidden>
+    <div>
+      <label class="small" for="keyInput">Ключ доступу (його надсилає Макс)</label>
+      <input type="text" id="keyInput" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="вставте ключ">
+    </div>
+    <button class="big" id="saveKey" type="button">Зберегти</button>
+    <p class="muted" id="setupHint">Ключ зберігається лише на цьому телефоні.</p>
+  </section>
+
+  <!-- Головний екран -->
+  <section class="stack" id="home">
+    <button class="big" id="shootBtn" type="button">📷 Сфоткати чек</button>
+    <button class="ghost" id="pickBtn" type="button">Вибрати з галереї</button>
+  </section>
+
+  <!-- Чернетка чека: одна або кілька сторінок -->
+  <section class="card" id="draft" hidden>
+    <div class="thumbs" id="thumbs"></div>
+    <div class="stack">
+      <button class="ghost" id="moreBtn" type="button">＋ Ще фото цього чека</button>
+      <div>
+        <label class="small" for="note">Підпис (необов'язково)</label>
+        <input type="text" id="note" maxlength="60" placeholder="напр. Біедронка, аптека">
+      </div>
+      <button class="big" id="sendBtn" type="button">Надіслати</button>
+      <button class="ghost" id="cancelBtn" type="button">Скасувати</button>
+    </div>
+  </section>
+
+  <section class="card" id="recentCard">
+    <div class="row" style="align-items:center;margin-bottom:6px">
+      <strong>Останні</strong>
+      <a id="folderLink" href="#" target="_blank" rel="noopener" style="text-align:right;color:var(--accent);text-decoration:none;font-size:15px" hidden>Відкрити папку</a>
+    </div>
+    <ul class="list" id="recent"></ul>
+    <p class="muted" id="recentEmpty">Поки що нічого не надіслано.</p>
+  </section>
+</main>
+
+<input type="file" id="camInput" accept="image/*" capture="environment" hidden>
+<input type="file" id="galInput" accept="image/*" multiple hidden>
+<div class="toast" id="toast"></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
