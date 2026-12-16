@@ -1,6 +1,7 @@
 (() => {
   'use strict';
 
+  const APP_VERSION = '4'; // збільшувати з кожним релізом (разом з CACHE у sw.js)
   const ENDPOINT = window.RECEIPTS_ENDPOINT || '';
   const FOLDER_URL = window.RECEIPTS_FOLDER_URL || '';
   const MAX_SIDE = 2200;      // px, довша сторона після стиснення
@@ -10,7 +11,7 @@
   const $ = (id) => document.getElementById(id);
   const el = {
     setup: $('setup'), install: $('install'), keyInput: $('keyInput'),
-    whoInput: $('whoInput'), keyRow: $('keyRow'), whoLabel: $('whoLabel'), saveKey: $('saveKey'), setupHint: $('setupHint'),
+    whoInput: $('whoInput'), version: $('version'), keyRow: $('keyRow'), whoLabel: $('whoLabel'), saveKey: $('saveKey'), setupHint: $('setupHint'),
     settingsBtn: $('settingsBtn'), home: $('home'), shootBtn: $('shootBtn'), pickBtn: $('pickBtn'),
     draft: $('draft'), thumbs: $('thumbs'), moreBtn: $('moreBtn'), note: $('note'),
     sendBtn: $('sendBtn'), cancelBtn: $('cancelBtn'),
@@ -361,6 +362,10 @@
     showSetup(true, 'Напишіть, хто фотографує: це буде в назві файлу.');
   }
   renderWho();
+  el.version.textContent = 'Версія ' + APP_VERSION;
+  const lastVer = localStorage.getItem('receipts.version');
+  if (lastVer && lastVer !== APP_VERSION) setTimeout(() => toast('Оновлено до версії ' + APP_VERSION + ' ✓', 3500), 300);
+  localStorage.setItem('receipts.version', APP_VERSION);
   renderRecent().then(pump);
 
   // ---------- автооновлення ----------

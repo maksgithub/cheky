@@ -1,7 +1,7 @@
 // Оболонка застосунку: спершу мережа (щоб оновлення приходили при кожному старті),
 // кеш лише коли мережі немає. Запити до Apps Script не перехоплюються.
 // Ключ (localStorage) і черга фото (IndexedDB) оновленнями не зачіпаються.
-const CACHE = 'receipts-v3';
+const CACHE = 'receipts-v4';
 const SHELL = ['./', 'index.html', 'app.js', 'config.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png'];
 
 self.addEventListener('install', (e) => {
