@@ -9,7 +9,8 @@
 
   const $ = (id) => document.getElementById(id);
   const el = {
-    setup: $('setup'), install: $('install'), keyInput: $('keyInput'), saveKey: $('saveKey'), setupHint: $('setupHint'),
+    setup: $('setup'), install: $('install'), keyInput: $('keyInput'),
+    whoInput: $('whoInput'), keyRow: $('keyRow'), whoLabel: $('whoLabel'), saveKey: $('saveKey'), setupHint: $('setupHint'),
     settingsBtn: $('settingsBtn'), home: $('home'), shootBtn: $('shootBtn'), pickBtn: $('pickBtn'),
     draft: $('draft'), thumbs: $('thumbs'), moreBtn: $('moreBtn'), note: $('note'),
     sendBtn: $('sendBtn'), cancelBtn: $('cancelBtn'),
@@ -21,6 +22,10 @@
   const KEY_LS = 'receipts.key';
   const getKey = () => localStorage.getItem(KEY_LS) || '';
   const setKey = (k) => localStorage.setItem(KEY_LS, k.trim());
+  const WHO_LS = 'receipts.who';
+  const getWho = () => localStorage.getItem(WHO_LS) || '';
+  const setWho = (w) => { localStorage.setItem(WHO_LS, w.trim()); renderWho(); };
+  function renderWho() { el.whoLabel.textContent = getWho() ? 'Фотографує: ' + getWho() : ''; }
 
   // Ключ можна передати посиланням .../#k=КЛЮЧ (зберігається і зникає з адреси).
   const hashKey = new URLSearchParams(location.hash.slice(1)).get('k');
@@ -56,6 +61,12 @@
     el.install.hidden = true;
     if (r.ok && r.key) {
       setKey(r.key);
+      if (r.who) setWho(r.who);
+      if (!getWho()) {
+        showSetup(true, 'Майже все: напишіть, хто фотографує.');
+        el.toast.classList.remove('show');
+        return;
+      }
       showSetup(false);
       toast('Готово! Можна фоткати чеки 📷', 4000);
       pump();
@@ -73,6 +84,8 @@
     el.home.hidden = show || draft.length > 0;
     if (show) {
       el.keyInput.value = getKey();
+      el.whoInput.value = getWho();
+      el.keyRow.hidden = false;
       el.setupHint.textContent = hint || 'Ключ зберігається лише на цьому телефоні.';
       el.setupHint.classList.toggle('warn', !!hint);
     }
@@ -80,8 +93,11 @@
   el.settingsBtn.onclick = () => showSetup(el.setup.hidden);
   el.saveKey.onclick = () => {
     const k = el.keyInput.value.trim();
-    if (!k) return;
+    const w = el.whoInput.value.trim();
+    if (!k) { el.keyInput.focus(); return; }
+    if (!w) { el.whoInput.focus(); return; }
     setKey(k);
+    setWho(w);
     showSetup(false);
     toast('Ключ збережено');
     pump();
@@ -247,13 +263,14 @@
   el.sendBtn.onclick = async () => {
     if (!draft.length) return;
     if (!getKey()) { showSetup(true, 'Спершу вставте ключ доступу.'); return; }
+    if (!getWho()) { showSetup(true, 'Напишіть, хто фотографує.'); return; }
     const batch = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const note = el.note.value.trim();
     const takenAt = draft[0].takenAt; // усі сторінки одного чека з однаковим часом
     const parts = draft.length;
     for (let i = 0; i < parts; i++) {
       await qAdd({
-        id: `${batch}-${i + 1}`, batch, part: i + 1, parts, note, takenAt,
+        id: `${batch}-${i + 1}`, batch, part: i + 1, parts, note, takenAt, who: getWho(),
         mime: draft[i].blob.type || 'image/jpeg', blob: draft[i].blob, createdAt: Date.now() + i,
       });
     }
@@ -276,7 +293,7 @@
   async function upload(item) {
     const body = JSON.stringify({
       key: getKey(), data: await toBase64(item.blob), mime: item.mime,
-      takenAt: item.takenAt, note: item.note, part: item.part, parts: item.parts, batch: item.batch,
+      takenAt: item.takenAt, who: item.who || getWho(), note: item.note, part: item.part, parts: item.parts, batch: item.batch,
     });
     let res;
     try {
@@ -340,7 +357,10 @@
     }
   } else if (!getKey()) {
     showSetup(true);
+  } else if (!getWho()) {
+    showSetup(true, 'Напишіть, хто фотографує: це буде в назві файлу.');
   }
+  renderWho();
   renderRecent().then(pump);
 
   // ---------- автооновлення ----------

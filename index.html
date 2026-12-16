@@ -64,7 +64,7 @@
 <body>
 <main>
   <header>
-    <h1>Чеки</h1>
+    <div><h1>Чеки</h1><div class="muted" id="whoLabel"></div></div>
     <button class="icon-btn" id="settingsBtn" type="button">Налаштування</button>
   </header>
 
@@ -82,6 +82,10 @@
   <!-- Налаштування: ключ доступу -->
   <section class="card stack" id="setup" hidden>
     <div>
+      <label class="small" for="whoInput">Хто фотографує (буде в назві файлу)</label>
+      <input type="text" id="whoInput" maxlength="20" autocomplete="off" placeholder="напр. Макс">
+    </div>
+    <div id="keyRow">
       <label class="small" for="keyInput">Ключ доступу (його надсилає Макс)</label>
       <input type="text" id="keyInput" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="вставте ключ">
     </div>

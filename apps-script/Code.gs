@@ -54,14 +54,29 @@ function rotateKey() {
 }
 
 /**
- * Одноразове запрошення для нового телефона. Запустіть і відкрийте посилання
- * з журналу на комп'ютері: там буде QR-код. Діє 24 год і лише на один телефон.
+ * Одноразові запрошення для нових телефонів. Виберіть функцію з потрібним ім'ям і натисніть Run,
+ * потім відкрийте посилання з журналу на комп'ютері: там буде QR-код (або перешліть посилання
+ * на застосунок). Діє 24 год і лише на один телефон. Ім'я потрапляє в назви файлів.
  */
-function createInvite() {
+function inviteMaks() { return createInvite_('Макс'); }
+function inviteWife() { return createInvite_('Дружина'); }
+
+/** Скасувати всі ще не використані запрошення. */
+function clearInvites() {
+  var props = PropertiesService.getScriptProperties();
+  Object.keys(props.getProperties()).forEach(function (k) {
+    if (k.indexOf('INVITE_') === 0) props.deleteProperty(k);
+  });
+  Logger.log('Невикористані запрошення скасовано.');
+}
+
+function createInvite_(who) {
   var token = Utilities.getUuid().replace(/-/g, '').slice(0, 16);
-  PropertiesService.getScriptProperties()
-    .setProperty('INVITE_' + token, String(Date.now() + INVITE_TTL_HOURS * 3600 * 1000));
-  Logger.log('QR для телефона (відкрийте на комп\'ютері): ' + APP_URL + 'invite.html#' + token);
+  PropertiesService.getScriptProperties().setProperty('INVITE_' + token, JSON.stringify({
+    exp: Date.now() + INVITE_TTL_HOURS * 3600 * 1000, who: who || ''
+  }));
+  Logger.log('Запрошення для «' + who + '». Посилання для телефона: ' + APP_URL + '?invite=' + token);
+  Logger.log('QR (відкрийте на комп\'ютері): ' + APP_URL + 'invite.html#' + token);
   return token;
 }
 
@@ -71,12 +86,15 @@ function redeemInvite_(token) {
   lock.waitLock(10000);
   try {
     var props = PropertiesService.getScriptProperties();
-    var name = 'INVITE_' + token;
-    var expires = Number(props.getProperty(name) || 0);
-    if (!expires) return json_({ ok: false, error: 'bad_invite' });
-    props.deleteProperty(name); // одноразове
-    if (expires < Date.now()) return json_({ ok: false, error: 'expired_invite' });
-    return json_({ ok: true, key: props.getProperty('RECEIPTS_KEY') });
+    var prop = 'INVITE_' + token;
+    var raw = props.getProperty(prop);
+    if (!raw) return json_({ ok: false, error: 'bad_invite' });
+    props.deleteProperty(prop); // одноразове
+    var inv;
+    try { inv = JSON.parse(raw); } catch (err) { inv = null; }
+    if (!inv || typeof inv !== 'object') inv = { exp: Number(raw), who: '' }; // старий формат
+    if (!inv.exp || inv.exp < Date.now()) return json_({ ok: false, error: 'expired_invite' });
+    return json_({ ok: true, key: props.getProperty('RECEIPTS_KEY'), who: inv.who || '' });
   } finally {
     lock.releaseLock();
   }
@@ -89,7 +107,7 @@ function doGet() {
 
 /**
  * Тіло запиту (Content-Type: text/plain, щоб не було CORS preflight):
- * { key, data: base64, mime, takenAt?: ISO, note?: string, part?: n, parts?: n, batch?: string }
+ * { key, data: base64, mime, takenAt?: ISO, who?: string, note?: string, part?: n, parts?: n, batch?: string }
  */
 function doPost(e) {
   try {
@@ -113,8 +131,10 @@ function doPost(e) {
     var monthFolder = monthFolder_(Utilities.formatDate(when, tz, 'yyyy-MM'));
 
     var name = Utilities.formatDate(when, tz, 'yyyy-MM-dd HH-mm-ss');
+    var who = cleanNote_(body.who).slice(0, 20);
     var note = cleanNote_(body.note);
-    if (note) name += ' ' + note;
+    if (who) name += ' ' + who;
+    if (note) name += (who ? ' · ' : ' ') + note;
     if (body.parts > 1) name += ' (' + body.part + ' з ' + body.parts + ')';
     name += '.' + ext;
 
@@ -127,7 +147,8 @@ function doPost(e) {
 
     var blob = Utilities.newBlob(bytes, body.mime, name);
     var file = monthFolder.createFile(blob);
-    if (note) file.setDescription(note);
+    var desc = [who ? 'Хто: ' + who : '', note ? 'Підпис: ' + note : ''].filter(String).join('\n');
+    if (desc) file.setDescription(desc);
 
     return json_({ ok: true, id: file.getId(), url: file.getUrl(), name: name });
   } catch (err) {
