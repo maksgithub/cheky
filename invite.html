@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Чеки: запрошення</title>
+  <style>
+    body { margin: 0; font: 18px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f4f1ea; color: #1d2422; display: flex; justify-content: center; padding: 32px 16px; }
+    main { max-width: 560px; text-align: center; }
+    h1 { margin: 0 0 8px; }
+    #qr { background: #fff; display: inline-block; padding: 16px; border-radius: 16px; margin: 16px 0; }
+    #qr img { display: block; width: 320px; height: 320px; image-rendering: pixelated; }
+    ol { text-align: left; }
+    .muted { color: #6b7470; font-size: 15px; }
+    .err { color: #b4532a; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Чеки: новий телефон</h1>
+  <div id="qr"></div>
+  <ol>
+    <li>Наведіть камеру iPhone на код і відкрийте посилання в Safari.</li>
+    <li>Поділитися (квадрат зі стрілкою) → <b>На початковий екран</b> → Додати.</li>
+    <li>Відкрийте «Чеки» <b>з іконки</b>. Застосунок налаштується сам.</li>
+  </ol>
+  <p class="muted">Код одноразовий і діє 24 години. Після першого використання він більше не спрацює.</p>
+</main>
+<script src="qrcode.js"></script>
+<script>
+  const token = location.hash.slice(1);
+  const box = document.getElementById('qr');
+  if (!/^[0-9a-f]{16}$/.test(token)) {
+    box.outerHTML = '<p class="err">У посиланні немає коду запрошення. Запустіть createInvite в Apps Script ще раз.</p>';
+  } else {
+    const url = new URL('./?invite=' + token, location.href).href;
+    const qr = qrcode(0, 'M');
+    qr.addData(url);
+    qr.make();
+    box.innerHTML = qr.createImgTag(8, 2, 'QR-код запрошення');
+  }
+</script>
+</body>
+</html>

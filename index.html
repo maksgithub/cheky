@@ -9,7 +9,8 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Чеки">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="manifest" href="manifest.webmanifest">
+  <!-- manifest додається з app.js: з посиланням-запрошенням його не можна підключати,
+       бо iPhone тоді взяв би start_url з manifest і загубив би код запрошення. -->
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" href="icon-192.png">
   <style>
@@ -66,6 +67,17 @@
     <h1>Чеки</h1>
     <button class="icon-btn" id="settingsBtn" type="button">Налаштування</button>
   </header>
+
+  <!-- Відкрито з QR у Safari: спершу додати на початковий екран -->
+  <section class="card stack" id="install" hidden>
+    <strong style="font-size:20px">Майже готово</strong>
+    <ol style="margin:0;padding-left:22px">
+      <li>Натисніть «Поділитися» (квадрат зі стрілкою) внизу.</li>
+      <li>Виберіть <b>На початковий екран</b> → Додати.</li>
+      <li>Відкрийте «Чеки» з іконки на початковому екрані.</li>
+    </ol>
+    <p class="muted">Застосунок налаштується сам при першому запуску з іконки.</p>
+  </section>
 
   <!-- Налаштування: ключ доступу -->
   <section class="card stack" id="setup" hidden>

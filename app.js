@@ -9,7 +9,7 @@
 
   const $ = (id) => document.getElementById(id);
   const el = {
-    setup: $('setup'), keyInput: $('keyInput'), saveKey: $('saveKey'), setupHint: $('setupHint'),
+    setup: $('setup'), install: $('install'), keyInput: $('keyInput'), saveKey: $('saveKey'), setupHint: $('setupHint'),
     settingsBtn: $('settingsBtn'), home: $('home'), shootBtn: $('shootBtn'), pickBtn: $('pickBtn'),
     draft: $('draft'), thumbs: $('thumbs'), moreBtn: $('moreBtn'), note: $('note'),
     sendBtn: $('sendBtn'), cancelBtn: $('cancelBtn'),
@@ -27,6 +27,45 @@
   if (hashKey) {
     setKey(hashKey);
     history.replaceState(null, '', location.pathname + location.search);
+  }
+
+  // ---------- запрошення (одноразовий QR) ----------
+  const invite = new URLSearchParams(location.search).get('invite');
+  const isStandalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (!invite) {
+    // Без запрошення підключаємо manifest як завжди.
+    const link = document.createElement('link');
+    link.rel = 'manifest'; link.href = 'manifest.webmanifest';
+    document.head.appendChild(link);
+  }
+
+  async function redeem() {
+    toast('Налаштовую…', 10000);
+    let r;
+    try {
+      const res = await fetch(ENDPOINT, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'redeem', invite }), redirect: 'follow',
+      });
+      r = await res.json();
+    } catch {
+      r = { ok: false, error: 'network' };
+    }
+    el.install.hidden = true;
+    if (r.ok && r.key) {
+      setKey(r.key);
+      showSetup(false);
+      toast('Готово! Можна фоткати чеки 📷', 4000);
+      pump();
+    } else if (r.error === 'network') {
+      showSetup(true, 'Немає зв’язку. Перевірте інтернет і відкрийте застосунок ще раз.');
+      el.toast.classList.remove('show');
+    } else {
+      showSetup(true, 'Цей QR-код уже використаний або прострочений. Попросіть новий.');
+      el.toast.classList.remove('show');
+    }
   }
 
   function showSetup(show, hint) {
@@ -286,7 +325,22 @@
   // ---------- старт ----------
   if (FOLDER_URL) { el.folderLink.href = FOLDER_URL; el.folderLink.hidden = false; }
   if (!ENDPOINT || ENDPOINT.includes('ВСТАВТЕ')) toast('Не вказано адресу сервера в config.js', 6000);
-  if (!getKey()) showSetup(true);
+  if (!getKey() && invite) {
+    if (isIOS && !isStandalone) {
+      // Safari і застосунок з іконки мають різні сховища, тож ключ беремо вже в застосунку.
+      el.install.hidden = false;
+      el.home.hidden = true;
+      const fallback = document.createElement('button');
+      fallback.className = 'ghost'; fallback.type = 'button';
+      fallback.textContent = 'Вже додано, але відкривається в Safari';
+      fallback.onclick = redeem;
+      el.install.appendChild(fallback);
+    } else {
+      redeem();
+    }
+  } else if (!getKey()) {
+    showSetup(true);
+  }
   renderRecent().then(pump);
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

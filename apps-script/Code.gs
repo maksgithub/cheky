@@ -11,6 +11,8 @@
  */
 
 var ROOT_FOLDER_NAME = 'Чеки';
+var APP_URL = 'https://maksgithub.github.io/cheky/';
+var INVITE_TTL_HOURS = 24;
 var MAX_BYTES = 15 * 1024 * 1024; // 15 МБ на одне фото
 var ALLOWED_MIME = {
   'image/jpeg': 'jpg',
@@ -51,6 +53,35 @@ function rotateKey() {
   setup();
 }
 
+/**
+ * Одноразове запрошення для нового телефона. Запустіть і відкрийте посилання
+ * з журналу на комп'ютері: там буде QR-код. Діє 24 год і лише на один телефон.
+ */
+function createInvite() {
+  var token = Utilities.getUuid().replace(/-/g, '').slice(0, 16);
+  PropertiesService.getScriptProperties()
+    .setProperty('INVITE_' + token, String(Date.now() + INVITE_TTL_HOURS * 3600 * 1000));
+  Logger.log('QR для телефона (відкрийте на комп\'ютері): ' + APP_URL + 'invite.html#' + token);
+  return token;
+}
+
+function redeemInvite_(token) {
+  if (!token || !/^[0-9a-f]{16}$/.test(token)) return json_({ ok: false, error: 'bad_invite' });
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var name = 'INVITE_' + token;
+    var expires = Number(props.getProperty(name) || 0);
+    if (!expires) return json_({ ok: false, error: 'bad_invite' });
+    props.deleteProperty(name); // одноразове
+    if (expires < Date.now()) return json_({ ok: false, error: 'expired_invite' });
+    return json_({ ok: true, key: props.getProperty('RECEIPTS_KEY') });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 /** Перевірка, що веб-застосунок живий (відкрийте URL /exec у браузері). */
 function doGet() {
   return json_({ ok: true, service: 'receipts' });
@@ -63,6 +94,7 @@ function doGet() {
 function doPost(e) {
   try {
     var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (body.action === 'redeem') return redeemInvite_(body.invite);
     var props = PropertiesService.getScriptProperties();
     var expected = props.getProperty('RECEIPTS_KEY');
     if (!expected || body.key !== expected) {
