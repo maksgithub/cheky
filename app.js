@@ -343,5 +343,24 @@
   }
   renderRecent().then(pump);
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  // ---------- автооновлення ----------
+  // Нова версія підтягується при кожному старті та поверненні в застосунок.
+  // Якщо новий service worker узяв керування, перезавантажуємось (ключ і черга лишаються),
+  // але не посеред чернетки чека.
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+    }).catch(() => {});
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloaded) return;
+      const reloadWhenIdle = () => {
+        if (draft.length || pumping) { setTimeout(reloadWhenIdle, 3000); return; }
+        reloaded = true;
+        location.reload();
+      };
+      reloadWhenIdle();
+    });
+  }
 })();
